@@ -54,6 +54,27 @@ class PortfolioApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertAlmostEqual(response.json()["pnl"], 0.0, places=9)
 
+    def test_hedge_comparison_prices_both_sides_of_the_put_strike(self):
+        result = self.get("/api/hedge")
+        self.assertEqual(result["scenario"], {
+            "expiry_price": 80, "unhedged": -20, "protective_put": -7, "short_futures": 0,
+        })
+        strike = next(point for point in result["curve"] if point["expiry_price"] == 95)
+        self.assertEqual(strike["protective_put"], -7)
+        self.assertEqual(self.get("/api/hedge?expiry_price=110")["scenario"]["protective_put"], 8)
+        self.assertTrue(all(point["short_futures"] == 0 for point in result["curve"]))
+
+    def test_hedge_comparison_scales_coverage_and_checks_inputs(self):
+        partial = self.get("/api/hedge?hedge_percent=50&futures_entry=102")["scenario"]
+        self.assertEqual(partial["protective_put"], -13.5)
+        self.assertEqual(partial["short_futures"], -9)
+        uncovered = self.get("/api/hedge?hedge_percent=0")["scenario"]
+        self.assertEqual(uncovered["unhedged"], uncovered["protective_put"])
+        self.assertEqual(uncovered["unhedged"], uncovered["short_futures"])
+        for query in ("hedge_percent=101", "spot_price=0", "put_premium=-1", "expiry_price=inf"):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(f"/api/hedge?{query}").status_code, 422)
+
     def test_research_runs_walk_forward_study(self):
         response = self.client.post("/api/research", json={"extended": False, "rebalance_every": 63})
         self.assertEqual(response.status_code, 200, response.text)

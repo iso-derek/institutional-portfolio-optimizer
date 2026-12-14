@@ -31,6 +31,7 @@ from modelling import (black_litterman_placeholder, efficient_frontier, maximum_
 from preprocessing import calculate_returns, clean_prices, normalize_weights  # noqa: E402
 from research import walk_forward_study  # noqa: E402
 from stress import stress_portfolio  # noqa: E402
+from hedging import HEDGE_DEFAULTS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_hedges  # noqa: E402
 from french_data import CITATION as FRENCH_CITATION, INDUSTRIES, LABELS as FRENCH_LABELS, MARKET, SOURCE_URL as FRENCH_URL, fetch_industry_prices  # noqa: E402
 
 Method = Literal["equal", "max_sharpe", "min_vol", "tilt"]
@@ -391,6 +392,21 @@ def stress(request: StressRequest, p: Portfolio = Depends(portfolio_settings)):
                         "local_return": num(r.local_return), "fx_return": num(r.fx_return), "return": num(r.usd_return),
                         "contribution": num(r.portfolio_contribution), "pnl": num(r.pnl_usd)}
                        for r in result["assets"].itertuples(index=False)]}
+
+
+@app.get("/api/hedge")
+def hedge(
+    spot_price: float = Query(HEDGE_DEFAULTS["spot_price"], ge=MIN_HEDGE_PRICE, le=MAX_HEDGE_PRICE),
+    put_strike: float = Query(HEDGE_DEFAULTS["put_strike"], ge=MIN_HEDGE_PRICE, le=MAX_HEDGE_PRICE),
+    put_premium: float = Query(HEDGE_DEFAULTS["put_premium"], ge=0, le=MAX_HEDGE_PRICE),
+    futures_entry: float = Query(HEDGE_DEFAULTS["futures_entry"], ge=MIN_HEDGE_PRICE, le=MAX_HEDGE_PRICE),
+    expiry_price: float = Query(HEDGE_DEFAULTS["expiry_price"], ge=0, le=MAX_HEDGE_PRICE),
+    hedge_percent: float = Query(HEDGE_DEFAULTS["hedge_percent"], ge=0, le=100),
+):
+    return compare_hedges(
+        spot_price=spot_price, put_strike=put_strike, put_premium=put_premium,
+        futures_entry=futures_entry, expiry_price=expiry_price, hedge_percent=hedge_percent,
+    )
 
 
 @app.get("/api/prices")
