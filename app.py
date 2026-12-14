@@ -27,6 +27,7 @@ from modelling import (black_litterman_placeholder, efficient_frontier,
 from preprocessing import calculate_returns, clean_prices, normalize_weights  # noqa: E402
 from research import walk_forward_study
 from stress import stress_portfolio  # noqa: E402
+from hedging import HEDGE_DEFAULTS, HEDGE_LABELS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_hedges  # noqa: E402
 from visualisation import allocation_chart, correlation_heatmap, efficient_frontier_chart, line_chart  # noqa: E402
 from table_labels import table_config  # noqa: E402
 
@@ -392,6 +393,36 @@ with research_tab:
 
 
 with stress_tab:
+    st.subheader("Hedge Comparison Lab")
+    st.caption("Compare expiration profit or loss per underlying unit. Each hedge covers the same share of the position.")
+    hedge_fields = (
+        ("spot_price", "Starting underlying price ($)", MIN_HEDGE_PRICE, MAX_HEDGE_PRICE, 1.0),
+        ("put_strike", "Put strike ($)", MIN_HEDGE_PRICE, MAX_HEDGE_PRICE, 1.0),
+        ("put_premium", "Put premium per unit ($)", 0.0, MAX_HEDGE_PRICE, 0.25),
+        ("futures_entry", "Short futures entry price ($)", MIN_HEDGE_PRICE, MAX_HEDGE_PRICE, 1.0),
+        ("expiry_price", "Underlying price at expiry ($)", 0.0, MAX_HEDGE_PRICE, 1.0),
+        ("hedge_percent", "Hedge coverage (%)", 0.0, 100.0, 5.0),
+    )
+    hedge_inputs = {}
+    for first in (0, 3):
+        for column, (field, label, low, high, step) in zip(st.columns(3), hedge_fields[first:first + 3]):
+            hedge_inputs[field] = column.number_input(
+                label, min_value=low, max_value=high, value=HEDGE_DEFAULTS[field],
+                step=step, key=f"hedge_{field}",
+            )
+    hedge = compare_hedges(**hedge_inputs)
+    st.markdown(f"**Profit or loss per unit at ${hedge_inputs['expiry_price']:,.2f} expiry**")
+    for column, (strategy, label) in zip(st.columns(3), HEDGE_LABELS.items()):
+        column.metric(label, f"${hedge['scenario'][strategy]:,.2f}".replace("$-", "−$"))
+    hedge_curve = pd.DataFrame(hedge["curve"]).rename(columns=HEDGE_LABELS)
+    st.line_chart(
+        hedge_curve, x="expiry_price", y=list(HEDGE_LABELS.values()),
+        x_label="Underlying price at expiry (USD)", y_label="Profit or loss per unit (USD)",
+        alt="Expiration profit or loss for an unhedged position, protective put, and short futures",
+    )
+    st.caption(hedge["assumptions"])
+    st.divider()
+
     st.subheader("Bond, equity, currency and inflation scenarios")
     st.caption("Classify exposures and supply modified durations. Asset classes and economic currency exposures are user assumptions; they are not inferred from ticker names. The current portfolio weights are retained.")
     exposures = pd.DataFrame({"asset": weights.index, "weight": weights.values,

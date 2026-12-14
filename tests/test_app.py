@@ -19,6 +19,16 @@ def offline_prices(tickers, start=None, end=None, save_path=None):
 
 
 class DashboardTests(unittest.TestCase):
+    def test_hedge_comparison_updates_the_streamlit_payoffs(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=45).run()
+        self.assertFalse(app.exception)
+        app.number_input(key="hedge_expiry_price").set_value(110.0).run()
+        self.assertFalse(app.exception)
+        metrics = {metric.label: metric.value for metric in app.metric}
+        self.assertEqual(metrics["Unhedged"], "$10.00")
+        self.assertEqual(metrics["Protective put"], "$8.00")
+        self.assertEqual(metrics["Short futures"], "$0.00")
+
     def test_workflow_and_empty_input(self):
         st.cache_data.clear()
         with patch("data_generation.fetch_price_data", side_effect=offline_prices):

@@ -5,6 +5,7 @@ import { useAnalysis } from "../analysis";
 import { useSettings } from "../context";
 import { money, percent } from "../format";
 import { Card, ErrorState, PageHead, Segmented, Skeleton, Slider, Stat, Tip } from "../components/ui";
+import HedgeComparison from "../components/HedgeComparison";
 
 type AssetClass = "Equity" | "Bond" | "Cash" | "Other";
 interface Exposure { asset: string; asset_class: AssetClass; currency: string; duration: number }
@@ -22,6 +23,18 @@ const PRESETS: { key: string; label: string; shocks: Shocks }[] = [
 ];
 
 export default function Stress() {
+  return (
+    <>
+      <PageHead title="Stress test">Compare hedge payoffs at expiry and test one-year shocks to your portfolio.</PageHead>
+      <div className="stack">
+        <HedgeComparison />
+        <PortfolioStress />
+      </div>
+    </>
+  );
+}
+
+function PortfolioStress() {
   const { settings } = useSettings();
   const analysis = useAnalysis();
   const [exposures, setExposures] = useState<Exposure[]>([]);
@@ -52,10 +65,6 @@ export default function Stress() {
   if (!analysis.data) return <Skeleton height={480} />;
 
   return (
-    <>
-      <PageHead title="Stress test">
-        What a one-year shock could do. Tell the app what each holding is, then pick or tune a scenario.
-      </PageHead>
       <div className="grid cols-3">
         <Card title="Scenario" sub="Pick a preset or move the sliders">
           <div className="stack">
@@ -136,6 +145,5 @@ export default function Stress() {
           </Card>
         </div>
       </div>
-    </>
   );
 }
