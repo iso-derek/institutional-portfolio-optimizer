@@ -24,7 +24,8 @@ from pydantic import BaseModel, ConfigDict, Field
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from analytics import portfolio_metrics  # noqa: E402
+from analytics import portfolio_metrics, portfolio_returns  # noqa: E402
+from hedge_pricing import MAX_YEARS, basis_risk, model_implied_hedge  # noqa: E402
 from data_generation import DEFAULT_TICKERS, fetch_price_data, generate_synthetic_prices  # noqa: E402
 from modelling import (black_litterman_placeholder, efficient_frontier, maximum_sharpe_portfolio,  # noqa: E402
                        minimum_volatility_portfolio, monte_carlo_simulation)
@@ -407,6 +408,41 @@ def hedge(
         spot_price=spot_price, put_strike=put_strike, put_premium=put_premium,
         futures_entry=futures_entry, expiry_price=expiry_price, hedge_percent=hedge_percent,
     )
+
+
+def _hedge_inputs(p: Portfolio):
+    _, returns, benchmark_returns, provenance, weights, _, _ = _analysis(p)
+    if benchmark_returns is None:
+        raise ValueError("Enter a benchmark index to price hedges on it; its volatility drives the option prices.")
+    return portfolio_returns(returns, weights), benchmark_returns, provenance
+
+
+@app.get("/api/hedge/model")
+def hedge_model(
+    p: Portfolio = Depends(portfolio_settings),
+    spot_price: float = Query(HEDGE_DEFAULTS["spot_price"], ge=MIN_HEDGE_PRICE, le=MAX_HEDGE_PRICE),
+    put_strike: float = Query(HEDGE_DEFAULTS["put_strike"], ge=MIN_HEDGE_PRICE, le=MAX_HEDGE_PRICE),
+    put_premium: float = Query(HEDGE_DEFAULTS["put_premium"], ge=0, le=MAX_HEDGE_PRICE),
+    futures_entry: float = Query(HEDGE_DEFAULTS["futures_entry"], ge=MIN_HEDGE_PRICE, le=MAX_HEDGE_PRICE),
+    months: float = Query(3, gt=0, le=MAX_YEARS * 12),
+    dividend_yield: float = Query(0.015, ge=-0.05, le=0.5),
+):
+    """Black–Scholes and cost-of-carry prices on the benchmark index, next to the manual quotes."""
+    portfolio, index, provenance = run(_hedge_inputs, p)
+    volatility = float(index.std(ddof=1) * np.sqrt(252))
+    rate = float(np.log1p(p.risk_free))  # the settings' annual rate, as a continuous rate
+    result = run(lambda: model_implied_hedge(
+        spot_price=spot_price, put_strike=put_strike, put_premium=put_premium, futures_entry=futures_entry,
+        years=months / 12, rate=rate, dividend_yield=dividend_yield, volatility=volatility,
+    ))
+    return {
+        **result,
+        "hedge_index": display_name(p, p.benchmark),
+        "volatility_source": (f"Annualised standard deviation of {len(index):,} daily {display_name(p, p.benchmark)} returns, "
+                              f"{index.index[0]:%Y-%m-%d} to {index.index[-1]:%Y-%m-%d}"
+                              + (" (synthetic demonstration prices)" if provenance.get("synthetic") else "")),
+        "basis": run(basis_risk, portfolio, index),
+    }
 
 
 @app.get("/api/prices")

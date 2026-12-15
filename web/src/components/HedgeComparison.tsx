@@ -3,6 +3,7 @@ import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContai
 import { useApi } from "../api";
 import { colorFor, money } from "../format";
 import { Card, ErrorState, Skeleton, Stat } from "./ui";
+import HedgePricing from "./HedgePricing";
 
 const strategies = [
   { key: "unhedged", label: "Unhedged", dash: "6 4" },
@@ -26,6 +27,9 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" 
 export default function HedgeComparison() {
   const [url, setUrl] = useState("/api/hedge");
   const { data, error, loading } = useApi<HedgeResult>(url);
+  const submitted: Record<string, string> = url.includes("?")
+    ? Object.fromEntries(new URLSearchParams(url.split("?")[1]))
+    : Object.fromEntries(fields.map(({ name, value }) => [name, String(value)]));
 
   function compare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,6 +87,7 @@ export default function HedgeComparison() {
             <p className="small muted">{data.assumptions}</p>
           </>
         )}
+        <HedgePricing hedge={submitted} />
       </div>
     </Card>
   );
