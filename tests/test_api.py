@@ -75,6 +75,19 @@ class PortfolioApiTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get(f"/api/hedge?{query}").status_code, 422)
 
+    def test_model_implied_hedge_uses_benchmark_volatility_and_keeps_quotes(self):
+        result = self.get("/api/hedge/model?months=6&dividend_yield=0.02&put_premium=3")
+        self.assertEqual(result["hedge_index"], "SPY")
+        self.assertEqual(result["inputs"]["years"], 0.5)
+        self.assertIn("synthetic", result["volatility_source"])
+        self.assertEqual(result["quotes"]["put"], 3)
+        self.assertLess(abs(result["model"]["parity_gap"]), 1e-9)
+        self.assertGreater(result["model"]["futures"], 0)
+        self.assertEqual(len(result["ladder"]), 8)
+        self.assertTrue(0 <= result["basis"]["hedge_effectiveness"] <= 1)
+        self.assertEqual(self.client.get("/api/hedge/model?benchmark=").status_code, 422)
+        self.assertEqual(self.client.get("/api/hedge/model?months=0").status_code, 422)
+
     def test_research_runs_walk_forward_study(self):
         response = self.client.post("/api/research", json={"extended": False, "rebalance_every": 63})
         self.assertEqual(response.status_code, 200, response.text)

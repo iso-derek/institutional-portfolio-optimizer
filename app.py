@@ -19,7 +19,8 @@ SRC_DIR = PROJECT_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.append(str(SRC_DIR))
 
-from analytics import portfolio_metrics  # noqa: E402
+from analytics import portfolio_metrics, portfolio_returns  # noqa: E402
+from hedge_pricing import basis_risk, model_implied_hedge  # noqa: E402
 from data_generation import DEFAULT_TICKERS, fetch_price_data, generate_synthetic_prices  # noqa: E402
 from modelling import (black_litterman_placeholder, efficient_frontier,
                        maximum_sharpe_portfolio, minimum_volatility_portfolio,
@@ -421,6 +422,66 @@ with stress_tab:
         alt="Expiration profit or loss for an unhedged position, protective put, and short futures",
     )
     st.caption(hedge["assumptions"])
+
+    st.markdown("#### Model-implied prices")
+    st.caption("Priced on the hedge index (your benchmark) with the starting price, strike and quotes entered above. "
+               "Model prices sit next to your quotes; the expiry chart above uses your quotes.")
+    if benchmark_returns is None:
+        st.info("Enter a benchmark index in the sidebar to price hedges on it; its volatility drives the option prices.")
+    else:
+        months_col, yield_col = st.columns(2)
+        months = months_col.slider("Time to expiry (months)", 1, 24, 3, key="hedge_months")
+        dividend_yield = yield_col.slider("Index dividend yield (%)", 0.0, 6.0, 1.5, .25, key="hedge_dividend_yield") / 100
+        index_volatility = float(benchmark_returns.std(ddof=1) * np.sqrt(252))
+        pricing = model_implied_hedge(
+            spot_price=hedge_inputs["spot_price"], put_strike=hedge_inputs["put_strike"],
+            put_premium=hedge_inputs["put_premium"], futures_entry=hedge_inputs["futures_entry"],
+            years=months / 12, rate=float(np.log1p(risk_free_rate)), dividend_yield=dividend_yield,
+            volatility=index_volatility,
+        )
+        st.caption(
+            f"Hedge index **{benchmark}** · volatility {index_volatility:.1%} from {len(benchmark_returns):,} daily returns"
+            + (" (synthetic demonstration prices)" if provenance.get("synthetic") else "")
+            + f" · rate {np.log1p(risk_free_rate):.2%} continuous, from the sidebar's risk-free rate."
+        )
+        hedge_model, hedge_quotes = pricing["model"], pricing["quotes"]
+        hedge_quote_table = pd.DataFrame([
+            {"Instrument": f"Put, strike ${hedge_inputs['put_strike']:,.2f}", "Model-implied": hedge_model["put"],
+             "Your quote": hedge_quotes["put"], "Quote − model": hedge_quotes["put_vs_model"]},
+            {"Instrument": "Futures", "Model-implied": hedge_model["futures"], "Your quote": hedge_quotes["futures"],
+             "Quote − model": hedge_quotes["futures_vs_fair"]},
+            {"Instrument": "Call, same strike (quote is parity-implied)", "Model-implied": hedge_model["call"],
+             "Your quote": hedge_quotes["parity_call"], "Quote − model": hedge_quotes["parity_call"] - hedge_model["call"]},
+        ])
+        dollars = st.column_config.NumberColumn(format="dollar")
+        st.dataframe(hedge_quote_table, hide_index=True, alt="Model-implied prices compared with your quotes",
+                     column_config={"Model-implied": dollars, "Your quote": dollars, "Quote − model": dollars})
+        st.caption(
+            f"Put–call parity: C − P = S·e^(−qT) − K·e^(−rT). The model's call and put satisfy it "
+            f"(gap ${abs(hedge_model['parity_gap']):.2g}). The parity-implied call is the call price consistent with your put "
+            "quote at the same rate and dividend yield."
+        )
+        ladder = pd.DataFrame(pricing["ladder"])
+        ladder["Strike"] = ladder.apply(lambda row: f"${row.strike:,.2f} ({row.moneyness:.0%})", axis=1)
+        st.markdown("**Cost of protection across strikes**")
+        st.dataframe(
+            ladder[["Strike", "premium", "premium_pct", "worst_loss_pct"]], hide_index=True,
+            alt="Protective put cost and worst loss at expiry by strike",
+            column_config={"premium": st.column_config.NumberColumn("Model premium", format="dollar"),
+                           "premium_pct": st.column_config.NumberColumn("Premium (% of index)", format="percent"),
+                           "worst_loss_pct": st.column_config.NumberColumn("Worst loss at expiry", format="percent")},
+        )
+        st.caption("Worst loss = strike − starting price − premium, per unit of the index. Lower strikes cost less but leave more downside.")
+        basis = basis_risk(portfolio_returns(returns, weights), benchmark_returns)
+        st.markdown(f"**Basis risk: your portfolio vs. {benchmark}**")
+        beta_col, effectiveness_col, residual_col = st.columns(3)
+        beta_col.metric("Hedge ratio (beta)", f"{basis['beta']:.2f}", border=True, help="Dollars of index exposure per dollar of portfolio")
+        effectiveness_col.metric("Hedge effectiveness (ρ²)", f"{basis['hedge_effectiveness']:.1%}", border=True,
+                                 help=f"Correlation {basis['correlation']:.2f} over {basis['observations']:,} days")
+        residual_col.metric("Unhedged volatility left", f"{basis['residual_volatility']:.1%}", border=True,
+                            help=f"From {basis['portfolio_volatility']:.1%} before hedging")
+        st.caption(basis["note"])
+        st.caption(pricing["assumptions"])
     st.divider()
 
     st.subheader("Bond, equity, currency and inflation scenarios")

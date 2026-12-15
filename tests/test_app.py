@@ -29,6 +29,20 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(metrics["Protective put"], "$8.00")
         self.assertEqual(metrics["Short futures"], "$0.00")
 
+    def test_model_implied_hedge_prices_sit_next_to_the_quotes(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=45).run()
+        self.assertFalse(app.exception)
+        table = next(frame.value for frame in app.dataframe if frame.proto.alt == "Model-implied prices compared with your quotes")
+        self.assertEqual(table["Your quote"].iloc[0], 2.0)
+        self.assertAlmostEqual(table["Quote − model"].iloc[0], 2.0 - table["Model-implied"].iloc[0])
+        ladder = next(frame.value for frame in app.dataframe if "worst loss at expiry by strike" in frame.proto.alt)
+        self.assertTrue(ladder["premium"].is_monotonic_increasing)
+        self.assertIn("Hedge effectiveness (ρ²)", [metric.label for metric in app.metric])
+        app.slider(key="hedge_months").set_value(12).run()
+        self.assertFalse(app.exception)
+        longer = next(frame.value for frame in app.dataframe if frame.proto.alt == "Model-implied prices compared with your quotes")
+        self.assertGreater(longer["Model-implied"].iloc[0], table["Model-implied"].iloc[0])
+
     def test_workflow_and_empty_input(self):
         st.cache_data.clear()
         with patch("data_generation.fetch_price_data", side_effect=offline_prices):
