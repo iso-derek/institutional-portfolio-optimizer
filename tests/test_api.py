@@ -93,6 +93,12 @@ class PortfolioApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         names = [row["name"] for row in response.json()["strategies"]]
         self.assertEqual(names[0], "Equal weight")
+        selection = response.json()["selection"]
+        self.assertIn(selection["best"], names)
+        self.assertEqual(len(selection["rules"]), len(names))
+        self.assertEqual(selection["counted"]["trials"], len(names))
+        self.assertLessEqual(selection["counted"]["dsr"], selection["best_psr"])
+        self.assertTrue(all(rule["kurtosis"] is not None for rule in selection["rules"]))
 
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@ from modelling import (black_litterman_placeholder, efficient_frontier,
                        monte_carlo_simulation)  # noqa: E402
 from preprocessing import calculate_returns, clean_prices, normalize_weights  # noqa: E402
 from research import walk_forward_study
+from sharpe_inference import deflated_sharpe_study
 from stress import stress_portfolio  # noqa: E402
 from hedging import HEDGE_DEFAULTS, HEDGE_LABELS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_hedges  # noqa: E402
 from visualisation import allocation_chart, correlation_heatmap, efficient_frontier_chart, line_chart  # noqa: E402
@@ -369,6 +370,29 @@ with research_tab:
         st.dataframe(intervals.style.format("{:+.2%}", na_rep="N/A"), width="stretch", alt="Exploratory return differences and bootstrap intervals versus equal weight")
         st.caption(f"Paired circular-block bootstrap: 500 draws, {rebalance_every}-observation blocks, seed 42. N/A when fewer than two blocks are available. Differences are annualised arithmetic mean returns, not CAGR differences. Intervals do not establish causality, account for repeated tuning or quantify uncertainty in CVaR/drawdown.")
         st.caption("The user-chosen universe and full-period data-availability filtering can introduce selection and survivorship bias. Research conclusions require a fixed study universe and verified historical data.")
+        try:
+            selection = deflated_sharpe_study(study["net_returns"], risk_free_rate)
+        except ValueError:
+            selection = None
+        if selection:
+            n = int(selection["counted"]["trials"])
+            st.write(f"**Is the winner just the luckiest of {n}?**")
+            st.write(f"{selection['best']} had the highest Sharpe ratio ({selection['best_annual_sharpe']:.2f}). "
+                     f"Allowing for the {n} rules tried, the deflated Sharpe ratio (the chance its true Sharpe ratio beats cash) is "
+                     f"{selection['counted']['dsr']:.1%}; before allowing for selection it is {selection['best_psr']:.1%}.")
+            survives = selection["max_trials_at_95"]
+            survives_text = f"fewer than {n}" if survives is None else (f"more than {survives:,}" if selection["beyond_max"] else f"{survives:,}")
+            st.dataframe(pd.DataFrame({
+                "Measure": ["Probabilistic Sharpe ratio (best rule)", f"Deflated Sharpe ratio, {n} rules",
+                            f"Deflated Sharpe ratio, {selection['effective']['trials']:.1f} implied independent rules",
+                            "Independent rules it could survive at 95%"],
+                "Value": [f"{selection['best_psr']:.1%}", f"{selection['counted']['dsr']:.1%}", f"{selection['effective']['dsr']:.1%}", survives_text]}),
+                hide_index=True, width="stretch", alt="Probabilistic and deflated Sharpe ratios for the best rule")
+            rules = selection["table"][["annual_sharpe", "skewness", "kurtosis", "psr"]].rename(columns={
+                "annual_sharpe": "Annual Sharpe", "skewness": "Skewness", "kurtosis": "Kurtosis", "psr": "Probabilistic Sharpe ratio"})
+            st.dataframe(rules.style.format({"Annual Sharpe": "{:.2f}", "Skewness": "{:.2f}", "Kurtosis": "{:.1f}", "Probabilistic Sharpe ratio": "{:.1%}"}),
+                         width="stretch", alt="Probabilistic Sharpe ratio of every rule")
+            st.caption(f"Bailey and López de Prado (2012, 2014). Average correlation between rules: {selection['average_correlation']:.2f}. " + " ".join(selection["limits"]))
         if study["failures"]:
             st.warning(f"{len(study['failures'])} optimisation fits failed and used equal weights. Inspect these before interpreting the experiment.")
             failures = pd.DataFrame(study["failures"])

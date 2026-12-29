@@ -5,6 +5,7 @@ import { postJson, query } from "../api";
 import { useSettings } from "../context";
 import { colorFor, longDate, money, percent, ratio, shortDate } from "../format";
 import { Card, ErrorState, Notice, PageHead, Segmented, Skeleton, Slider, Tip } from "../components/ui";
+import SelectionCheck, { type Selection } from "../components/SelectionCheck";
 
 interface Strategy {
   name: string; net_cagr: number | null; gross_cagr: number | null; volatility: number | null; sharpe: number | null;
@@ -13,7 +14,7 @@ interface Strategy {
 }
 interface Result {
   start: string; end: string; observations: number; growth: { date: string; [name: string]: number | string | null }[];
-  strategies: Strategy[]; failures: { date: string; strategy: string; message: string }[];
+  strategies: Strategy[]; failures: { date: string; strategy: string; message: string }[]; selection: Selection | null;
 }
 type Lookback = 63 | 126 | 252;
 type Rebalance = 1 | 5 | 21 | 63;
@@ -143,6 +144,7 @@ export default function Backtest() {
                 makes them look better than they would in real life.
               </p>
             </Card>
+            {result.selection && <SelectionCheck data={result.selection} />}
           </div>
         )}
       </div>

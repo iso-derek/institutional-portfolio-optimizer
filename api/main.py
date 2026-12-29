@@ -31,6 +31,7 @@ from modelling import (black_litterman_placeholder, efficient_frontier, maximum_
                        minimum_volatility_portfolio, monte_carlo_simulation)
 from preprocessing import calculate_returns, clean_prices, normalize_weights  # noqa: E402
 from research import walk_forward_study  # noqa: E402
+from sharpe_inference import deflated_sharpe_study  # noqa: E402
 from stress import stress_portfolio  # noqa: E402
 from hedging import HEDGE_DEFAULTS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_hedges  # noqa: E402
 from french_data import CITATION as FRENCH_CITATION, INDUSTRIES, LABELS as FRENCH_LABELS, MARKET, SOURCE_URL as FRENCH_URL, fetch_industry_prices  # noqa: E402
@@ -340,6 +341,22 @@ def _research(p: Portfolio, s: ResearchSettings):
                               s.extended, s.trigger, s.defensive)
 
 
+def _selection_payload(net_returns: pd.DataFrame, risk_free: float) -> dict | None:
+    """Probabilistic and deflated Sharpe ratios; None when there are too few rules or no variation."""
+    try:
+        d = deflated_sharpe_study(net_returns, risk_free)
+    except ValueError:
+        return None
+    deflate = lambda x: {"trials": num(x["trials"]), "annual_threshold": num(x["annual_threshold"]), "dsr": num(x["dsr"])}
+    return {"best": d["best"], "best_annual_sharpe": num(d["best_annual_sharpe"]), "best_psr": num(d["best_psr"]),
+            "annual_sharpe_sd": num(d["annual_sharpe_sd"]), "average_correlation": num(d["average_correlation"]),
+            "counted": deflate(d["counted"]), "effective": deflate(d["effective"]),
+            "max_trials_at_95": d["max_trials_at_95"], "beyond_max": d["beyond_max"], "confidence": d["confidence"],
+            "rules": [{"name": name, "annual_sharpe": num(row["annual_sharpe"]), "skewness": num(row["skewness"]),
+                       "kurtosis": num(row["kurtosis"]), "psr": num(row["psr"])} for name, row in d["table"].iterrows()],
+            "limits": d["limits"]}
+
+
 @app.post("/api/research")
 def research(settings: ResearchSettings, p: Portfolio = Depends(portfolio_settings)):
     study = run(_research, p, settings)
@@ -355,6 +372,7 @@ def research(settings: ResearchSettings, p: Portfolio = Depends(portfolio_settin
                            "excess_high": num(row.mean_excess_ci_high)})
     return {"start": dates[0].strftime("%Y-%m-%d"), "end": dates[-1].strftime("%Y-%m-%d"),
             "observations": int(len(dates)), "growth": series(study["growth"]), "strategies": strategies,
+            "selection": _selection_payload(study["net_returns"], p.risk_free),
             "failures": [{"date": pd.Timestamp(f["date"]).strftime("%Y-%m-%d"), "strategy": f["strategy"], "message": f["message"]}
                          for f in study["failures"]]}
 
