@@ -1,3 +1,11 @@
+# Selection check on the real-data experiment — 30 December 2026
+
+The SPY/IEF/GLD study above was rerun from a fresh yfinance download (2,011 price rows, 2 January 2018 to 31 December 2025). Each rule's net CAGR matched the recorded table to within 0.01 percentage points; the small differences come from revised provider adjustments.
+
+The deflated Sharpe ratio then asks whether the best rule's Sharpe ratio beats cash once all seven rules tried are allowed for. Equal weight had the highest annual Sharpe ratio, 1.03. Its probabilistic Sharpe ratio is 99.7%; deflated for seven rules it is 96.9%, above the 95% bar. With the rules' observed spread of Sharpe ratios (0.25 a year), it would fall below 95% after 14 independent rules. On 12 US industry portfolios from 2000 to 2025, the seven rules' Sharpe ratios lie between 0.46 and 0.49, so the deflation is negligible.
+
+Method, both results and limits: [selection check](SELECTION_CHECK.md). The trial count covers only the seven rules in the final study, so these figures are upper bounds.
+
 # Phase 2 real-data experiment — 2026-11-05
 
 The fixed SPY/IEF/GLD request succeeded through yfinance with complete adjusted-price columns. The frozen input contains 2,011 rows from 2 January 2018 through 31 December 2025 and has SHA-256 `8ed6089e95cd70d584da170351cb942004383986871673140887416d286945ac`. A second run loaded those exact bytes through the provenance sidecar and reproduced the aggregate results and recorded failure set.

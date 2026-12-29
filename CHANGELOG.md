@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added the selection check: probabilistic and deflated Sharpe ratios for the walk-forward rules, on the Backtest page and in Streamlit.
+
 ## Unreleased release candidate — 6 November 2026
 
 - Added reproducible compatibility CI and provenance-locked research artifacts.
