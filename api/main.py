@@ -35,6 +35,8 @@ from sharpe_inference import deflated_sharpe_study  # noqa: E402
 from stress import stress_portfolio  # noqa: E402
 from hedging import HEDGE_DEFAULTS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_hedges  # noqa: E402
 from french_data import CITATION as FRENCH_CITATION, INDUSTRIES, LABELS as FRENCH_LABELS, MARKET, SOURCE_URL as FRENCH_URL, fetch_industry_prices  # noqa: E402
+from french_data import daily_returns as french_daily_returns  # noqa: E402
+import tail_protection  # noqa: E402
 
 Method = Literal["equal", "max_sharpe", "min_vol", "tilt"]
 Source = Literal["demo", "yahoo", "french"]
@@ -426,6 +428,32 @@ def hedge(
         spot_price=spot_price, put_strike=put_strike, put_premium=put_premium,
         futures_entry=futures_entry, expiry_price=expiry_price, hedge_percent=hedge_percent,
     )
+
+
+def _tail_inputs():
+    returns = french_daily_returns()
+    return returns[MARKET], returns["RF"], tail_protection.load_vix()
+
+
+@lru_cache(maxsize=1)
+def _tail_study():
+    return tail_protection.tail_protection_study(*_tail_inputs())
+
+
+@app.get("/api/tail-protection")
+def tail_protection_endpoint():
+    """Rolling monthly puts on the US market since 1990, priced with VIX: cost against protection."""
+    d = run(_tail_study)  # network errors from requests are OSErrors, which run() turns into a 503
+    wealth = d["wealth"]
+    return {"start": d["start"], "end": d["end"], "months": d["months"],
+            "unhedged": {k: num(v) for k, v in d["unhedged"].items()},
+            "strikes": [{k: num(v) for k, v in row.items()} for row in d["strikes"]],
+            "episodes": [{k: (v if isinstance(v, str) else num(v)) for k, v in row.items()} for row in d["episodes"]],
+            "implied_vs_realised": {k: num(v) for k, v in d["implied_vs_realised"].items()},
+            "wealth": [{"date": date.strftime("%Y-%m-%d"), **{c: num(row[c]) for c in wealth.columns}} for date, row in wealth.iterrows()],
+            "limits": d["limits"],
+            "sources": {"market": FRENCH_CITATION, "market_url": FRENCH_URL, "vix": tail_protection.VIX_CITATION,
+                        "vix_url": tail_protection.VIX_SOURCE_PAGE, "vix_rights": tail_protection.VIX_RIGHTS}}
 
 
 def _hedge_inputs(p: Portfolio):

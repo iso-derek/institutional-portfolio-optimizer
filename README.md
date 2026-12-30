@@ -16,6 +16,7 @@ Portfolio Lab builds and analyses multi-asset portfolios. It also tests allocati
 | Optimisation | Solved long-only efficient frontier with numerical constraint checks; minimum-volatility and maximum-Sharpe portfolios. Random portfolios are shown for context only. | `src/modelling.py`, Optimise page |
 | Walk-forward research | Seven rules: equal weight, minimum volatility (plain, capped and shrunk), shrinkage risk parity, static and volatility-adaptive defensive risk parity. Each is fitted only on earlier data, with drifting weights, trading costs and paired block-bootstrap intervals. Solver failures are recorded, not hidden. | `src/research.py`, `src/robust_allocations.py`, [protocol](docs/RESEARCH_PROTOCOL.md) |
 | Selection check | Probabilistic Sharpe ratio for every walk-forward rule, and the deflated Sharpe ratio of the best one: the chance its true Sharpe ratio beats cash once the number of rules tried is allowed for. Also shows the implied number of independent rules from their average correlation, and how many rules the winner could survive at 95%. Checked against the worked example in the original paper. | `src/sharpe_inference.py`, Backtest page, [selection check](docs/SELECTION_CHECK.md) |
+| Cost of protection | Rolling one-month puts on the US market since 1990, priced by Black–Scholes with that day's VIX, at three strikes. Shows the premium paid, what the puts paid back, growth and drawdowns with and without them, four crisis episodes, and how often VIX exceeded the volatility that followed. | `src/tail_protection.py`, Stress test page, [cost of protection](docs/TAIL_PROTECTION.md) |
 | Stress testing | First-order shocks: equities, a parallel yield shift through modified duration, FX, and inflation's effect on purchasing power | `src/stress.py`, Stress test page |
 | Hedging | Protective put vs. short futures at expiry, using your quotes. Model-implied European options (Black–Scholes with dividend yield), futures fair value by cost of carry, a put–call parity check, a strike ladder of premium against worst loss, and basis risk between your portfolio and the hedge index. | `src/hedging.py`, `src/hedge_pricing.py`, [hedge pricing](docs/HEDGE_PRICING.md) |
 
@@ -25,6 +26,7 @@ Portfolio Lab builds and analyses multi-asset portfolios. It also tests allocati
 |---|---|---|
 | **Kenneth R. French Data Library** | Real daily returns for 12 US industry portfolios from July 1926, built from CRSP data, with the US market as benchmark | Downloaded on demand into git-ignored `data/cache/`; never redistributed. Cite: Kenneth R. French, Data Library, Tuck School of Business at Dartmouth. |
 | **Yahoo Finance** (via `yfinance`) | Adjusted ETF and stock prices | Personal use only. Not committed, because redistribution rights are not established. |
+| **VIX** (Cboe, via FRED) | Daily 30-day implied volatility of the S&P 500 from 1990 | Downloaded on demand into git-ignored `data/cache/`; copyrighted by Cboe, so never committed. Cite: Chicago Board Options Exchange, CBOE Volatility Index: VIX [VIXCLS], retrieved from FRED. |
 | **Deterministic demo** | Fictional correlated prices | Opens by default so the app works offline; labelled as synthetic everywhere |
 
 ## Results so far
@@ -40,6 +42,7 @@ From a real-data walk-forward run on SPY, IEF and GLD, 2018–2025, 10 bps tradi
 - Equal weight had the best return and Sharpe ratio. The more sophisticated rules did not beat it over this period.
 - Minimum volatility cut volatility but not drawdown. Its worst loss was deeper than equal weight's.
 - **Allowing for the seven rules tried** (deflated Sharpe ratio): equal weight's Sharpe ratio of 1.03 has a 96.9% chance of genuinely beating cash, above the 95% bar. It would no longer clear the bar after 14 independent rules with the same spread of results. On 12 US industry portfolios from 2000 to 2025, the seven rules' Sharpe ratios lie within 0.46 to 0.49, so picking the best costs almost nothing, but the choice also barely matters. See [selection check](docs/SELECTION_CHECK.md).
+- **Crash protection did not pay for itself.** From 1990 to 2025, buying a one-month put 5% below the US market every month cost 6.9% of the portfolio a year and paid back 49 cents per dollar. Yearly growth fell from 11.2% to 7.7%, while the worst fall improved only from −50.2% to −45.2%: monthly puts cushion sharp months, not slow bear markets. VIX exceeded the next month's realised volatility in 84% of months. These costs are a lower bound, because Black–Scholes with VIX ignores the skew. See [cost of protection](docs/TAIL_PROTECTION.md).
 - The test covers one period and three funds that exist today (so it has survivorship bias), and the deflated Sharpe ratio counts only the seven rules in the final study, not earlier versions. Treat the results as exploratory.
 
 ## Run it
@@ -92,13 +95,13 @@ docs/     methods, conventions, assumptions and recorded results
 
 - [Research protocol](docs/RESEARCH_PROTOCOL.md), [recorded results](docs/RESEARCH_RESULTS.md) and [confirmatory study design](docs/CONFIRMATORY_STUDY.md). The holdout is designed but not yet run, because a licensed point-in-time universe is needed first.
 - [Selection check](docs/SELECTION_CHECK.md): probabilistic and deflated Sharpe ratios, with the formulas and their limits.
+- [Cost of protection](docs/TAIL_PROTECTION.md): monthly puts priced with VIX since 1990, with the method and its limits.
 - [Hedge pricing](docs/HEDGE_PRICING.md): Black–Scholes uses historical, constant volatility, so the model prices are illustrations, not quotes.
 - [Course applications](docs/COURSE_APPLICATIONS.md) and [development status](docs/DEVELOPMENT_STATUS.md)
 
 ## Roadmap
 
 Next steps:
-- Measure what downside protection has actually cost over time.
 - Show when the stock–bond hedge stops working.
 
 The cross-project roadmap and the record of which concepts have been learned and applied live in the [Fintech Research Lab hub](https://github.com/iso-derek/fintech-research-lab).
