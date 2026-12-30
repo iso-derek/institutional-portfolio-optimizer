@@ -1,9 +1,16 @@
 """Contract tests for the JSON API behind the Portfolio Lab web app (demo data only)."""
+import sys
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
+import api.main as api_main
 from api.main import app
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+from test_tail_protection import synthetic  # noqa: E402
 
 
 class PortfolioApiTests(unittest.TestCase):
@@ -99,6 +106,26 @@ class PortfolioApiTests(unittest.TestCase):
         self.assertEqual(selection["counted"]["trials"], len(names))
         self.assertLessEqual(selection["counted"]["dsr"], selection["best_psr"])
         self.assertTrue(all(rule["kurtosis"] is not None for rule in selection["rules"]))
+
+    def test_tail_protection_endpoint_without_network(self):
+        api_main._tail_study.cache_clear()
+        try:
+            with mock.patch.object(api_main, "_tail_inputs", return_value=synthetic()):
+                data = self.get("/api/tail-protection")
+        finally:
+            api_main._tail_study.cache_clear()
+        self.assertEqual([row["strike"] for row in data["strikes"]], [1.0, 0.95, 0.9])
+        self.assertEqual(data["months"], len(data["wealth"]))
+        self.assertIn("Cboe", data["sources"]["vix_rights"])
+
+    def test_tail_protection_reports_unavailable_data(self):
+        api_main._tail_study.cache_clear()
+        try:
+            with mock.patch.object(api_main, "_tail_inputs", side_effect=OSError("offline")):
+                response = self.client.get("/api/tail-protection")
+        finally:
+            api_main._tail_study.cache_clear()
+        self.assertEqual(response.status_code, 503)
 
 
 if __name__ == "__main__":

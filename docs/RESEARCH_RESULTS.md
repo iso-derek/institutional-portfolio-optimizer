@@ -1,3 +1,7 @@
+# Cost of crash protection, 1990–2025 — 30 December 2026
+
+A one-month put on the US market (French library total return), bought every month-end from January 1990 to November 2025 and priced by Black–Scholes with that day's VIX, cost 25.6%, 6.9% and 1.6% of the portfolio a year at strikes of 100%, 95% and 90%. It paid back $0.60, $0.49 and $0.28 per dollar of premium. With 95% puts, yearly growth fell from 11.2% to 7.7% and the worst month-end drawdown improved from −50.2% to −45.2%. VIX exceeded the following month's realised volatility in 84% of the 431 months. The premiums ignore the volatility skew and trading costs, so they are a lower bound. Method and limits: [cost of protection](TAIL_PROTECTION.md).
+
 # Selection check on the real-data experiment — 30 December 2026
 
 The SPY/IEF/GLD study above was rerun from a fresh yfinance download (2,011 price rows, 2 January 2018 to 31 December 2025). Each rule's net CAGR matched the recorded table to within 0.01 percentage points; the small differences come from revised provider adjustments.

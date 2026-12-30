@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added the cost-of-protection study: rolling monthly puts on the US market since 1990, priced with VIX, on the Stress test page and in Streamlit.
 - Added the selection check: probabilistic and deflated Sharpe ratios for the walk-forward rules, on the Backtest page and in Streamlit.
 
 ## Unreleased release candidate — 6 November 2026

@@ -28,6 +28,8 @@ from modelling import (black_litterman_placeholder, efficient_frontier,
 from preprocessing import calculate_returns, clean_prices, normalize_weights  # noqa: E402
 from research import walk_forward_study
 from sharpe_inference import deflated_sharpe_study
+import tail_protection
+from french_data import daily_returns as french_daily_returns
 from stress import stress_portfolio  # noqa: E402
 from hedging import HEDGE_DEFAULTS, HEDGE_LABELS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_hedges  # noqa: E402
 from visualisation import allocation_chart, correlation_heatmap, efficient_frontier_chart, line_chart  # noqa: E402
@@ -506,6 +508,32 @@ with stress_tab:
                             help=f"From {basis['portfolio_volatility']:.1%} before hedging")
         st.caption(basis["note"])
         st.caption(pricing["assumptions"])
+    st.divider()
+
+    st.subheader("What has crash protection cost?")
+    st.write("Buy a one-month put on the US market every month since 1990, priced by Black–Scholes with that day's VIX, and compare with holding the market alone.")
+    if st.button("Run the protection study"):
+        try:
+            with st.spinner("Pricing monthly puts since 1990…"):
+                market = french_daily_returns()
+                st.session_state["tail_study"] = tail_protection.tail_protection_study(market["MARKET"], market["RF"], tail_protection.load_vix())
+        except (OSError, ValueError) as exc:
+            st.error(f"VIX or market data is unavailable right now: {exc}")
+    tail = st.session_state.get("tail_study")
+    if tail:
+        rows = [{"Strategy": "Market only", "Premium per year": None, "Paid back per $1": None,
+                 "Yearly growth": tail["unhedged"]["cagr"], "Worst fall": tail["unhedged"]["max_drawdown"]}]
+        rows += [{"Strategy": f"Puts at {r['strike']:.0%}", "Premium per year": r["annual_premium"], "Paid back per $1": r["payoff_ratio"],
+                  "Yearly growth": r["hedged_cagr"], "Worst fall": r["hedged_max_drawdown"]} for r in tail["strikes"]]
+        st.dataframe(pd.DataFrame(rows).style.format({"Premium per year": "{:.1%}", "Paid back per $1": "${:.2f}", "Yearly growth": "{:.1%}", "Worst fall": "{:.1%}"}, na_rep="—"),
+                     hide_index=True, width="stretch", alt="Cost and protection of monthly puts at three strikes")
+        st.plotly_chart(px.line(tail["wealth"].rename_axis("Date").reset_index().melt("Date", var_name="Strategy", value_name="Growth of $1"),
+                                x="Date", y="Growth of $1", color="Strategy", log_y=True, title=f"Growth of $1, {tail['start']} to {tail['end']} (log scale)"),
+                        width="stretch", alt="Growth of one dollar with and without monthly puts")
+        iv = tail["implied_vs_realised"]
+        st.caption(f"VIX was above the next month's realised volatility in {iv['share_vix_above']:.0%} of months, by {iv['mean_gap'] * 100:.1f} points on average. "
+                   "Monthly puts protect against a sharp fall within a month, not a slow bear market. " + " ".join(tail["limits"]))
+        st.caption(f"Sources: {tail_protection.VIX_CITATION} Kenneth R. French Data Library (US market and Treasury bill rate). {tail_protection.VIX_RIGHTS}")
     st.divider()
 
     st.subheader("Bond, equity, currency and inflation scenarios")

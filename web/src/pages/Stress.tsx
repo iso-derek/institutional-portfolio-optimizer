@@ -6,6 +6,7 @@ import { useSettings } from "../context";
 import { money, percent } from "../format";
 import { Card, ErrorState, PageHead, Segmented, Skeleton, Slider, Stat, Tip } from "../components/ui";
 import HedgeComparison from "../components/HedgeComparison";
+import TailProtection from "../components/TailProtection";
 
 type AssetClass = "Equity" | "Bond" | "Cash" | "Other";
 interface Exposure { asset: string; asset_class: AssetClass; currency: string; duration: number }
@@ -25,9 +26,10 @@ const PRESETS: { key: string; label: string; shocks: Shocks }[] = [
 export default function Stress() {
   return (
     <>
-      <PageHead title="Stress test">Compare hedge payoffs at expiry and test one-year shocks to your portfolio.</PageHead>
+      <PageHead title="Stress test">Compare hedge payoffs at expiry, see what crash protection has cost since 1990, and test one-year shocks to your portfolio.</PageHead>
       <div className="stack">
         <HedgeComparison />
+        <TailProtection />
         <PortfolioStress />
       </div>
     </>

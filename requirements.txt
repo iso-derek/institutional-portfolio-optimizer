@@ -1,6 +1,7 @@
 pandas
 numpy
 scipy
+requests>=2.31,<3
 yfinance
 streamlit>=1.65,<2
 plotly
