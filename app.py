@@ -29,6 +29,7 @@ from preprocessing import calculate_returns, clean_prices, normalize_weights  # 
 from research import walk_forward_study
 from sharpe_inference import deflated_sharpe_study
 import tail_protection
+import stock_bond
 from french_data import daily_returns as french_daily_returns
 from stress import stress_portfolio  # noqa: E402
 from hedging import HEDGE_DEFAULTS, HEDGE_LABELS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_hedges  # noqa: E402
@@ -305,6 +306,38 @@ with tab3:
     st.write(f"Average pairwise correlation among held assets: **{fmt_num(diagnostic['average_pairwise_correlation'])}**.")
     st.caption("Effective holdings = 1 / sum(weight²); this is not a count of independent risks. Diversification reduction compares portfolio volatility with the weighted average of individual volatilities, a hypothetical perfectly correlated reference. Risk contributions may be negative and are N/A at zero portfolio variance.")
     st.warning("More stocks alone do not ensure diversification. Sector, country, currency and shared business drivers can leave a portfolio concentrated. This version does not yet classify those economic exposures.")
+
+    st.divider()
+    st.subheader("When do bonds hedge stocks?")
+    st.write("Rolling 36-month correlation between US stocks and a 10-year Treasury since 1962, its link to inflation, and how 60/40 and risk parity did in 2022.")
+    if st.button("Run the stock–bond study"):
+        try:
+            with st.spinner("Rebuilding Treasury returns since 1962…"):
+                market = french_daily_returns()
+                st.session_state["stock_bond"] = stock_bond.stock_bond_study(
+                    stock_bond.monthly_from_daily(market["MARKET"]), stock_bond.monthly_bond_returns(stock_bond.load_fred("DGS10")),
+                    stock_bond.monthly_from_daily(market["RF"]), stock_bond.load_fred("CPIAUCSL"))
+        except (OSError, ValueError) as exc:
+            st.error(f"Bond, inflation or market data is unavailable right now: {exc}")
+    sb = st.session_state.get("stock_bond")
+    if sb:
+        series = sb["series"].copy()
+        series.index = series.index.to_timestamp()
+        st.plotly_chart(px.line(series.rename(columns={"correlation": "Stock–bond correlation", "inflation": "Inflation (trailing average)"}).rename_axis("Month").reset_index()
+                                .melt("Month", var_name="Series", value_name="Value"), x="Month", y="Value", color="Series",
+                                title="36-month stock–bond correlation and trailing inflation"), width="stretch",
+                        alt="Rolling stock-bond correlation and inflation since 1965")
+        st.dataframe(pd.DataFrame(sb["decades"]).rename(columns={"decade": "Decade", "months": "Months", "correlation": "Correlation", "inflation": "Inflation"})
+                     .style.format({"Correlation": "{:.2f}", "Inflation": "{:.1%}"}), hide_index=True, width="stretch", alt="Correlation and inflation by decade")
+        y22 = sb["y2022"]
+        st.dataframe(pd.DataFrame([{"Portfolio": name, "2022 return": y22["returns"][name], "Yearly growth since " + sb["full_start"]: sb["full"][name]["cagr"],
+                                    "Worst fall": sb["full"][name]["max_drawdown"]} for name in ("Stocks", "Bonds", "60/40", "Risk parity")])
+                     .style.format({c: "{:.1%}" for c in ("2022 return", "Yearly growth since " + sb["full_start"], "Worst fall")}),
+                     hide_index=True, width="stretch", alt="Portfolio returns in 2022 and over the full period")
+        link = sb["inflation_link"]
+        st.caption(f"When trailing inflation was above {link['threshold']:.0%} the correlation averaged {link['mean_corr_high']:.2f}; below, {link['mean_corr_low']:.2f}. "
+                   f"In 2022 stocks and bonds both fell in {y22['both_fell']} of 12 months; risk parity ran {y22['mean_leverage']:.2f}× leverage. " + " ".join(sb["limits"]))
+        st.caption(f"Sources: {stock_bond.CITATIONS['DGS10']} {stock_bond.CITATIONS['CPIAUCSL']} Kenneth R. French Data Library (US market and Treasury-bill rate).")
 
 with tab4:
     st.plotly_chart(

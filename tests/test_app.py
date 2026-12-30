@@ -61,7 +61,7 @@ class DashboardTests(unittest.TestCase):
             next(widget for widget in app.selectbox if widget.label == "Allocation method").set_value("Minimum Volatility").run()
             self.assertEqual(len(app.exception), 0)
             next(widget for widget in app.selectbox if widget.label == "Training observations").set_value(63)
-            app.button[0].click().run()
+            next(button for button in app.button if button.label == "Run walk-forward study").click().run()
             self.assertEqual(len(app.exception), 0)
             self.assertIn("research_run", app.session_state)
             self.assertGreater(len(app.session_state["research_run"]["result"]["net_returns"]), 0)
