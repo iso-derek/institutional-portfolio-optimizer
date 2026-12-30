@@ -11,6 +11,7 @@ from api.main import app
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 from test_tail_protection import synthetic  # noqa: E402
+from test_stock_bond import synthetic as synthetic_stock_bond  # noqa: E402
 
 
 class PortfolioApiTests(unittest.TestCase):
@@ -126,6 +127,17 @@ class PortfolioApiTests(unittest.TestCase):
         finally:
             api_main._tail_study.cache_clear()
         self.assertEqual(response.status_code, 503)
+
+    def test_stock_bond_endpoint_without_network(self):
+        api_main._stock_bond_study.cache_clear()
+        try:
+            with mock.patch.object(api_main, "_stock_bond_inputs", return_value=synthetic_stock_bond()):
+                data = self.get("/api/stock-bond")
+        finally:
+            api_main._stock_bond_study.cache_clear()
+        self.assertEqual(len(data["path_2022"]), 12)
+        self.assertIn("DGS10", data["sources"]["bonds"])
+        self.assertEqual(set(data["full"]), {"Stocks", "Bonds", "60/40", "Risk parity"})
 
 
 if __name__ == "__main__":

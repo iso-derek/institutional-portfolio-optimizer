@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added the stock–bond regime study: rolling correlation since 1962, its link to inflation, and 60/40 against risk parity in 2022, on the Diversification page and in Streamlit.
 - Added the cost-of-protection study: rolling monthly puts on the US market since 1990, priced with VIX, on the Stress test page and in Streamlit.
 - Added the selection check: probabilistic and deflated Sharpe ratios for the walk-forward rules, on the Backtest page and in Streamlit.
 

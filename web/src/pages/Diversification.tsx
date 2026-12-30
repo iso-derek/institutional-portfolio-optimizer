@@ -2,6 +2,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { SampleNotes, useAnalysis } from "../analysis";
 import { percent, ratio } from "../format";
 import { Card, ErrorState, Notice, PageHead, Skeleton, Stat, Tip } from "../components/ui";
+import StockBond from "../components/StockBond";
 
 export default function Diversification() {
   const { data, error } = useAnalysis();
@@ -57,6 +58,7 @@ export default function Diversification() {
         Owning more stocks doesn't guarantee diversification. Holdings in the same sector, country or currency can still fall together, and
         this view doesn't classify those exposures yet.
       </Notice>
+      <div className="section"><StockBond /></div>
     </>
   );
 }

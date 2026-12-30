@@ -37,6 +37,7 @@ from hedging import HEDGE_DEFAULTS, MAX_HEDGE_PRICE, MIN_HEDGE_PRICE, compare_he
 from french_data import CITATION as FRENCH_CITATION, INDUSTRIES, LABELS as FRENCH_LABELS, MARKET, SOURCE_URL as FRENCH_URL, fetch_industry_prices  # noqa: E402
 from french_data import daily_returns as french_daily_returns  # noqa: E402
 import tail_protection  # noqa: E402
+import stock_bond  # noqa: E402
 
 Method = Literal["equal", "max_sharpe", "min_vol", "tilt"]
 Source = Literal["demo", "yahoo", "french"]
@@ -454,6 +455,41 @@ def tail_protection_endpoint():
             "limits": d["limits"],
             "sources": {"market": FRENCH_CITATION, "market_url": FRENCH_URL, "vix": tail_protection.VIX_CITATION,
                         "vix_url": tail_protection.VIX_SOURCE_PAGE, "vix_rights": tail_protection.VIX_RIGHTS}}
+
+
+def _stock_bond_inputs():
+    returns = french_daily_returns()
+    return (stock_bond.monthly_from_daily(returns[MARKET]), stock_bond.monthly_bond_returns(stock_bond.load_fred("DGS10")),
+            stock_bond.monthly_from_daily(returns["RF"]), stock_bond.load_fred("CPIAUCSL"))
+
+
+@lru_cache(maxsize=1)
+def _stock_bond_study():
+    return stock_bond.stock_bond_study(*_stock_bond_inputs())
+
+
+def _nums(d: dict) -> dict:
+    return {k: (_nums(v) if isinstance(v, dict) else v if isinstance(v, str) else num(v)) for k, v in d.items()}
+
+
+@app.get("/api/stock-bond")
+def stock_bond_endpoint():
+    """When bonds hedged stocks since 1962, the link to inflation, and 60/40 vs risk parity, including 2022."""
+    d = run(_stock_bond_study)
+    book = d["book"]
+    y2022 = book[book.index.year == 2022]
+    return {"start": d["start"], "end": d["end"], "months": d["months"], "window": d["window"],
+            "full_correlation": num(d["full_correlation"]), "full_start": d["full_start"],
+            "series": [{"month": str(m), "correlation": num(r.correlation), "inflation": num(r.inflation)} for m, r in d["series"].iterrows()],
+            "periods": [_nums(row) for row in d["periods"]], "decades": [_nums(row) for row in d["decades"]],
+            "inflation_link": _nums(d["inflation_link"]), "full": _nums(d["full"]), "regimes": _nums(d["regimes"]),
+            "y2022": _nums(d["y2022"]),
+            "path_2022": [{"month": str(m), **{c: num(v) for c, v in ((1 + y2022[["Stocks", "Bonds", "60/40", "Risk parity"]]).cumprod().loc[m]).items()}}
+                          for m in y2022.index],
+            "limits": d["limits"],
+            "sources": {"market": FRENCH_CITATION, "market_url": FRENCH_URL,
+                        "bonds": stock_bond.CITATIONS["DGS10"], "bonds_url": stock_bond.SOURCE_PAGES["DGS10"],
+                        "cpi": stock_bond.CITATIONS["CPIAUCSL"], "cpi_url": stock_bond.SOURCE_PAGES["CPIAUCSL"]}}
 
 
 def _hedge_inputs(p: Portfolio):

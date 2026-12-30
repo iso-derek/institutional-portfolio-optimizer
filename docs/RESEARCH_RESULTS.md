@@ -1,3 +1,7 @@
+# Stock–bond correlation regimes, 1962–2025 — 30 December 2026
+
+The 36-month correlation between US stocks (French library) and a constant-maturity 10-year Treasury built from FRED yields was negative from November 2000 to July 2022 and positive in most other months since the late 1960s. It averaged 0.28 when trailing CPI inflation was above 3% and −0.15 below; the two series correlate at 0.51. In 2022 both assets fell in 7 of 12 months; 60/40 returned −18.2% and volatility-matched risk parity −28.6%, holding 72% bonds before 1.65× leverage. The bond series matches Damodaran's annual 10-year returns with correlation 0.996 over 14 checked years. Method and limits: [stock–bond regimes](STOCK_BOND.md).
+
 # Cost of crash protection, 1990–2025 — 30 December 2026
 
 A one-month put on the US market (French library total return), bought every month-end from January 1990 to November 2025 and priced by Black–Scholes with that day's VIX, cost 25.6%, 6.9% and 1.6% of the portfolio a year at strikes of 100%, 95% and 90%. It paid back $0.60, $0.49 and $0.28 per dollar of premium. With 95% puts, yearly growth fell from 11.2% to 7.7% and the worst month-end drawdown improved from −50.2% to −45.2%. VIX exceeded the following month's realised volatility in 84% of the 431 months. The premiums ignore the volatility skew and trading costs, so they are a lower bound. Method and limits: [cost of protection](TAIL_PROTECTION.md).
